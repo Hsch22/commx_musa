@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commx-musa"
+version = "2.1.0"
+description = "MUSA-CommX: High-performance multi-engine communication library for Moore Threads MTT S5000 (MP31) clusters"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "EvoPhys-AI Contributors" },
+]
+keywords = ["musa", "mccl", "moore-threads", "s5000", "mp31", "distributed", "rdma", "gdaki", "zero3", "moe"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: C++",
+  "Topic :: System :: Distributed Computing",
+]
+
+[project.urls]
+Homepage = "https://github.com/Hsch22/commx_musa"
+
+[tool.setuptools.packages.find]
+include = ["commx_musa*"]
+
+[tool.setuptools.package-data]
+commx_musa = ["*.so"]

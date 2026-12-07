@@ -1,0 +1,46 @@
+{
+  "workload": "Large-Scale Video DiT Training (100-step steady-state, MTT S5000 8x400G RoCEv2)",
+  "peak_bf16_tflops_mublas": 415.59,
+  "peak_bf16_tflops_theoretical": 500.0,
+  "runs": [
+    {
+      "id": "sync_baseline_32gpu",
+      "label": "32-GPU Sync Baseline",
+      "world": 32,
+      "num_nodes": 4,
+      "commx_mode": "strict_sync=1, credit_window=1, serial pacing",
+      "steady_steps": 7,
+      "step_seconds_mean": 22.116,
+      "samples_per_s": 1.447,
+      "ktok_per_s": 37.98,
+      "tflops_per_gpu": 225.24,
+      "cluster_pflops": 7.208,
+      "mfu_415t_pct": 54.2,
+      "mfu_500t_pct": 45.05,
+      "peak_gib": 32.68,
+      "roce_ack_to_delta": 0,
+      "hwr_delta": 0
+    },
+    {
+      "id": "commx_async_32gpu",
+      "label": "32-GPU CommX v2.1 Async",
+      "world": 32,
+      "num_nodes": 4,
+      "commx_mode": "credit_window=2, strict_sync=0, C++ pthread watchdog",
+      "steady_steps": 95,
+      "step_seconds_mean": 20.568,
+      "samples_per_s": 1.556,
+      "ktok_per_s": 40.7,
+      "tflops_per_gpu": 241.01,
+      "cluster_pflops": 7.712,
+      "mfu_415t_pct": 57.99,
+      "mfu_500t_pct": 48.2,
+      "peak_gib": 62.69,
+      "roce_ack_to_delta": 0,
+      "hwr_delta": 0
+    }
+  ],
+  "derived_scaling": {
+    "async_32gpu_speedup_vs_sync": 1.075
+  }
+}

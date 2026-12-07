@@ -1,0 +1,392 @@
+{
+  "library": "commx_musa",
+  "version": "2.1.0",
+  "timestamp_utc": "2026-12-02T09:30:05Z",
+  "world": 32,
+  "local_world": 8,
+  "num_nodes": 4,
+  "device": "MTT S5000",
+  "node_topology": {
+    "node0": {
+      "host": "node0",
+      "compute_hcas": [
+        "mlx5_1:1",
+        "mlx5_0:1",
+        "mlx5_4:1",
+        "mlx5_5:1",
+        "mlx5_7:1",
+        "mlx5_6:1",
+        "mlx5_8:1",
+        "mlx5_11:1"
+      ]
+    },
+    "node1": {
+      "host": "node1",
+      "compute_hcas": [
+        "mlx5_1:1",
+        "mlx5_0:1",
+        "mlx5_4:1",
+        "mlx5_5:1",
+        "mlx5_7:1",
+        "mlx5_6:1",
+        "mlx5_8:1",
+        "mlx5_11:1"
+      ]
+    },
+    "node2": {
+      "host": "node2",
+      "compute_hcas": [
+        "mlx5_1:1",
+        "mlx5_0:1",
+        "mlx5_4:1",
+        "mlx5_5:1",
+        "mlx5_7:1",
+        "mlx5_6:1",
+        "mlx5_8:1",
+        "mlx5_11:1"
+      ]
+    },
+    "node3": {
+      "host": "node3",
+      "compute_hcas": [
+        "mlx5_1:1",
+        "mlx5_0:1",
+        "mlx5_4:1",
+        "mlx5_5:1",
+        "mlx5_7:1",
+        "mlx5_6:1",
+        "mlx5_8:1",
+        "mlx5_11:1"
+      ]
+    }
+  },
+  "mccl_so_audit": {
+    "mapped_mccl": [
+      "/usr/local/musa-5.2/lib/libmccl.so.2.30.4"
+    ],
+    "linked_mccl": [
+      "/usr/local/musa-5.2/lib/libmccl.so.2.30.4"
+    ],
+    "consistent": true
+  },
+  "hbm_budget_plan": {
+    "cpu_adam": false,
+    "bucket_k": 5,
+    "gpu_arena_gib": 8.0,
+    "host_pin_slab_gib": 2.0,
+    "credit_window": 1,
+    "expected_lma_gib": 67.5,
+    "total_vram_gib": 79.92
+  },
+  "capabilities": {
+    "has_hier": true,
+    "has_intra_dev": true,
+    "has_intra_lla2a": true,
+    "has_ace_ce": true,
+    "ace_ce_enabled": 1,
+    "has_world_gin": true,
+    "has_rail_gin": true,
+    "gin_props": {
+      "deviceApiSupport": 1,
+      "multimemSupport": 0,
+      "ginType": 3,
+      "railedGinType": 3,
+      "nLsaTeams": 4,
+      "hostRmaSupport": 0
+    }
+  },
+  "tests": {
+    "mccl_device_api_probe": {
+      "world": {
+        "win_rc": 0,
+        "lsa_rc": 0,
+        "gin_type": 3,
+        "device_api_support": 1
+      },
+      "intra": {
+        "win_rc": 0,
+        "lsa_rc": 0,
+        "gin_type": 3,
+        "device_api_support": 1
+      }
+    },
+    "engine_a_pull_v2": {
+      "rs_grad_accum": {
+        "32MB": {
+          "overwrite_diff": 0.0,
+          "accum_diff": 0.0,
+          "v2_128cta_ms": 0.1629,
+          "v1_56cta_ms": 0.2639,
+          "unfused_ms": 0.2682,
+          "speedup_vs_unfused": 1.65,
+          "speedup_vs_v1": 1.62
+        },
+        "64MB": {
+          "overwrite_diff": 0.00024,
+          "accum_diff": 0.00049,
+          "v2_128cta_ms": 0.282,
+          "v1_56cta_ms": 0.5082,
+          "unfused_ms": 0.4012,
+          "speedup_vs_unfused": 1.42,
+          "speedup_vs_v1": 1.8
+        }
+      },
+      "ag_32MB_fp32_to_bf16": {
+        "max_diff": 0.0,
+        "v2_112cta_ms": 0.2057,
+        "unfused_ms": 0.2888,
+        "speedup": 1.4
+      },
+      "tp_allreduce_residual_rmsnorm": {
+        "4MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.04688,
+          "v2_112cta_ms": 0.0944,
+          "v1_56cta_ms": 0.1297,
+          "unfused_ms": 0.3557,
+          "speedup_vs_unfused": 3.77,
+          "speedup_vs_v1": 1.37
+        },
+        "16MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.0625,
+          "v2_112cta_ms": 0.3054,
+          "v1_56cta_ms": 0.314,
+          "unfused_ms": 0.6658,
+          "speedup_vs_unfused": 2.18,
+          "speedup_vs_v1": 1.03
+        },
+        "64MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.0625,
+          "v2_112cta_ms": 1.0675,
+          "v1_56cta_ms": 1.1706,
+          "unfused_ms": 2.167,
+          "speedup_vs_unfused": 2.03,
+          "speedup_vs_v1": 1.1
+        }
+      },
+      "sp_reducescatter_residual_rmsnorm": {
+        "4MB_SP": {
+          "res_diff": 0.00781,
+          "norm_diff": 0.03125,
+          "v2_128cta_ms": 0.0597,
+          "v1_56cta_ms": 0.0933,
+          "unfused_ms": 0.221,
+          "speedup_vs_unfused": 3.7,
+          "speedup_vs_v1": 1.56
+        },
+        "16MB_SP": {
+          "res_diff": 0.01172,
+          "norm_diff": 0.03125,
+          "v2_128cta_ms": 0.1449,
+          "v1_56cta_ms": 0.2231,
+          "unfused_ms": 0.301,
+          "speedup_vs_unfused": 2.08,
+          "speedup_vs_v1": 1.54
+        },
+        "64MB_SP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.04688,
+          "v2_128cta_ms": 0.3563,
+          "v1_56cta_ms": 0.6679,
+          "unfused_ms": 0.6031,
+          "speedup_vs_unfused": 1.69,
+          "speedup_vs_v1": 1.87
+        }
+      }
+    },
+    "engine_a_ce_overlap": {
+      "diffs": {
+        "ar": 0.01562,
+        "rs": 0.01562,
+        "ag": 0.0
+      },
+      "gemm_solo_ms": 1.5529,
+      "gemm_tflops": 354.03,
+      "gemm_mfu_500T": 70.81,
+      "gemm_mfu_415T": 85.19,
+      "ar_64MB": {
+        "def_solo_ms": 0.8265,
+        "ce_solo_ms": 0.7769,
+        "ov_def_ms": 2.5421,
+        "ov_ce_ms": 1.6208,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 91.26,
+        "ce_ov_speedup": 1.57
+      },
+      "rs_64MB": {
+        "def_solo_ms": 0.4612,
+        "ce_solo_ms": 0.5908,
+        "ov_def_ms": 2.2778,
+        "ov_ce_ms": 1.5947,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 92.91,
+        "ce_ov_speedup": 1.43
+      },
+      "ag_64MB": {
+        "def_solo_ms": 0.4489,
+        "ce_solo_ms": 0.5324,
+        "ov_def_ms": 2.1785,
+        "ov_ce_ms": 1.5556,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 99.49,
+        "ce_ov_speedup": 1.4
+      }
+    },
+    "engine_b_zero3_multinode": {
+      "128MB": {
+        "bytes": 134217728,
+        "ag_flat_ms": 1.316,
+        "ag_flat_busbw_GBps": 98.81,
+        "rs_flat_ms": 1.316,
+        "rs_flat_busbw_GBps": 98.83,
+        "ag_hier2d_ms": 1.697,
+        "ag_hier2d_busbw_GBps": 76.64,
+        "rs_hier2d_ms": 1.572,
+        "rs_hier2d_busbw_GBps": 82.7
+      },
+      "770MB": {
+        "bytes": 807403520,
+        "ag_flat_ms": 7.034,
+        "ag_flat_busbw_GBps": 111.2,
+        "rs_flat_ms": 6.204,
+        "rs_flat_busbw_GBps": 126.07,
+        "ag_hier2d_ms": 8.566,
+        "ag_hier2d_busbw_GBps": 91.31,
+        "rs_hier2d_ms": 7.698,
+        "rs_hier2d_busbw_GBps": 101.61
+      },
+      "1470MB": {
+        "bytes": 1541406720,
+        "ag_flat_ms": 13.26,
+        "ag_flat_busbw_GBps": 112.62,
+        "rs_flat_ms": 12.249,
+        "rs_flat_busbw_GBps": 121.9,
+        "ag_hier2d_ms": 16.483,
+        "ag_hier2d_busbw_GBps": 90.59,
+        "rs_hier2d_ms": 14.131,
+        "rs_hier2d_busbw_GBps": 105.67
+      },
+      "3675MB": {
+        "bytes": 3853516800,
+        "ag_flat_ms": 31.996,
+        "ag_flat_busbw_GBps": 116.67,
+        "rs_flat_ms": 29.982,
+        "rs_flat_busbw_GBps": 124.51,
+        "ag_hier2d_ms": 42.939,
+        "ag_hier2d_busbw_GBps": 86.94,
+        "rs_hier2d_ms": 39.343,
+        "rs_hier2d_busbw_GBps": 94.89
+      }
+    },
+    "engine_c_moe_ep_and_cp_ring": {
+      "p2p_env_guard_verified": true,
+      "moe_alltoall_64MB_ms": 2.539,
+      "moe_alltoall_64MB_busbw_GBps": 25.6,
+      "moe_alltoallv_skewed_ms": 0.581,
+      "moe_alltoallv_skewed_bytes": 10485760,
+      "cp_ring_p2p_64MB_ms": 3.224,
+      "cp_ring_p2p_64MB_unidir_GBps": 20.82
+    },
+    "engine_c_gin_and_lla2a": {
+      "gin_world_enabled": true,
+      "gin_rail_enabled": true,
+      "intra_lla2a_14KB": {
+        "verified_exact": true,
+        "us_per_exchange": 32.42
+      },
+      "gin_rail_barrier_us": 49.952,
+      "gin_world_barrier_us": 504.709,
+      "gin_rail_ring_put": {
+        "64KB": {
+          "ms": 0.1019,
+          "us": 101.93,
+          "unidir_GBps_per_gpu": 0.64
+        },
+        "1MB": {
+          "ms": 0.1558,
+          "us": 155.78,
+          "unidir_GBps_per_gpu": 6.73
+        },
+        "16MB": {
+          "ms": 1.2594,
+          "us": 1259.38,
+          "unidir_GBps_per_gpu": 13.32
+        },
+        "64MB": {
+          "ms": 4.5189,
+          "us": 4518.9,
+          "unidir_GBps_per_gpu": 14.85
+        }
+      },
+      "gin_rail_alltoall": {
+        "64KB_per_node": {
+          "ms": 0.1626,
+          "us": 162.58,
+          "busbw_GBps_per_gpu": 1.21
+        },
+        "1MB_per_node": {
+          "ms": 0.2136,
+          "us": 213.64,
+          "busbw_GBps_per_gpu": 14.72
+        },
+        "4MB_per_node": {
+          "ms": 0.6418,
+          "us": 641.8,
+          "busbw_GBps_per_gpu": 19.61
+        },
+        "16MB_per_node": {
+          "ms": 2.3972,
+          "us": 2397.16,
+          "busbw_GBps_per_gpu": 21.0
+        }
+      },
+      "gin_world_alltoall": {
+        "64KB_per_rank": {
+          "total_MB": 2.0,
+          "ms": 0.875,
+          "us": 875.01,
+          "busbw_GBps_per_gpu": 2.32
+        },
+        "512KB_per_rank": {
+          "total_MB": 16.0,
+          "ms": 1.0446,
+          "us": 1044.61,
+          "busbw_GBps_per_gpu": 15.56
+        },
+        "1MB_per_rank": {
+          "total_MB": 32.0,
+          "ms": 1.6955,
+          "us": 1695.46,
+          "busbw_GBps_per_gpu": 19.17
+        },
+        "2MB_per_rank": {
+          "total_MB": 64.0,
+          "ms": 3.2503,
+          "us": 3250.28,
+          "busbw_GBps_per_gpu": 20.0
+        }
+      }
+    },
+    "gate_stress": {
+      "stress_iters": 50,
+      "total_wall_sec": 1.669,
+      "ms_per_mixed_iter": 33.37,
+      "total_roce_ack_to_delta": 0,
+      "node_roce_ack_to_deltas": {
+        "node0": {},
+        "node1": {},
+        "node2": {},
+        "node3": {}
+      },
+      "node_gpu0_hw_status": {
+        "node0": "Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      82%",
+        "node1": "Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      97%",
+        "node2": "Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      91%",
+        "node3": "Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      83%"
+      },
+      "passed": true
+    }
+  }
+}

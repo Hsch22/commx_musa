@@ -1,0 +1,33 @@
+# Compiled shared libraries & build artifacts
+build/
+dist/
+*.egg-info/
+*.so
+*.o
+*.a
+*.mubin
+*.fatbin
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime logs & watchdog dumps
+*.log
+/tmp/
+watchdog_dumps/
+
+# OS & editor junk
+.DS_Store
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Keep published figures and archived benchmark reports
+!assets/*.png
+!benchmarks/*.json

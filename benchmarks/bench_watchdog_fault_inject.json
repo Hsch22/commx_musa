@@ -1,0 +1,27 @@
+{
+  "test": "gate_wd_fault_injection",
+  "nodes": [
+    "node0",
+    "node1"
+  ],
+  "world": 16,
+  "timeout_sec": 8.0,
+  "wall_seconds": 25,
+  "launcher_nonzero_exit": true,
+  "observed_rc124_count": 10,
+  "dump_files_written": 16,
+  "cpp_watchdog_triggered": true,
+  "python_watchdog_triggered": true,
+  "sample_rank0_header": [
+    "",
+    "================ [MUSA-CommX WATCHDOG TRIP rank=0] ================",
+    "{\"event\": \"commx_watchdog_trip\", \"reason\": \"heartbeat_timeout(8.8s>8.0s)\", \"rank\": 0, \"world\": 16, \"local_rank\": 0, \"idle_seconds\": 8.78, \"timeout_seconds\": 8.0, \"last_state\": {\"step\": 78, \"microbatch\": 0, \"bucket\": 4, \"phase\": \"fault_inject_stalled_bucket\"}, \"hbm\": \"alloc=0.00GiB resv=0.02GiB peak=0.00GiB\", \"gpu_hw\": \"Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      100%\", \"compute_rail_ack_to_delta\": {}}",
+    "--- Thread tid=140145732204096 ---",
+    "  File \"/usr/lib/python3.10/threading.py\", line 973, in _bootstrap",
+    "    self._bootstrap_inner()",
+    "  File \"/usr/lib/python3.10/threading.py\", line 1016, in _bootstrap_inner",
+    "    self.run()"
+  ],
+  "passed": true,
+  "timestamp_utc": "2026-12-01T19:53:11Z"
+}

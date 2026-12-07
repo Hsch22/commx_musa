@@ -1,0 +1,252 @@
+{
+  "library": "commx_musa",
+  "version": "2.1.0",
+  "timestamp_utc": "2026-12-02T09:32:01Z",
+  "world": 8,
+  "local_world": 8,
+  "num_nodes": 1,
+  "device": "MTT S5000",
+  "node_topology": {
+    "node0": {
+      "host": "node0",
+      "compute_hcas": [
+        "mlx5_1:1",
+        "mlx5_0:1",
+        "mlx5_4:1",
+        "mlx5_5:1",
+        "mlx5_7:1",
+        "mlx5_6:1",
+        "mlx5_8:1",
+        "mlx5_11:1"
+      ]
+    }
+  },
+  "mccl_so_audit": {
+    "mapped_mccl": [
+      "/usr/local/musa-5.2/lib/libmccl.so.2.30.4"
+    ],
+    "linked_mccl": [
+      "/usr/local/musa-5.2/lib/libmccl.so.2.30.4"
+    ],
+    "consistent": true
+  },
+  "hbm_budget_plan": {
+    "cpu_adam": true,
+    "bucket_k": 2,
+    "gpu_arena_gib": 6.0,
+    "host_pin_slab_gib": 2.0,
+    "credit_window": 1,
+    "expected_lma_gib": 66.5,
+    "total_vram_gib": 79.92
+  },
+  "capabilities": {
+    "has_hier": false,
+    "has_intra_dev": true,
+    "has_intra_lla2a": true,
+    "has_ace_ce": true,
+    "ace_ce_enabled": 1,
+    "has_world_gin": false,
+    "has_rail_gin": false,
+    "gin_props": {}
+  },
+  "tests": {
+    "mccl_device_api_probe": {
+      "world": {
+        "win_rc": 0,
+        "lsa_rc": 0,
+        "gin_type": 3,
+        "device_api_support": 1
+      },
+      "intra": {
+        "win_rc": 0,
+        "lsa_rc": 0,
+        "gin_type": 3,
+        "device_api_support": 1
+      }
+    },
+    "engine_a_pull_v2": {
+      "rs_grad_accum": {
+        "32MB": {
+          "overwrite_diff": 0.0,
+          "accum_diff": 0.0,
+          "v2_128cta_ms": 0.1607,
+          "v1_56cta_ms": 0.2661,
+          "unfused_ms": 0.2731,
+          "speedup_vs_unfused": 1.7,
+          "speedup_vs_v1": 1.66
+        },
+        "64MB": {
+          "overwrite_diff": 0.00024,
+          "accum_diff": 0.00049,
+          "v2_128cta_ms": 0.2901,
+          "v1_56cta_ms": 0.5113,
+          "unfused_ms": 0.4072,
+          "speedup_vs_unfused": 1.4,
+          "speedup_vs_v1": 1.76
+        }
+      },
+      "ag_32MB_fp32_to_bf16": {
+        "max_diff": 0.0,
+        "v2_112cta_ms": 0.2087,
+        "unfused_ms": 0.2868,
+        "speedup": 1.37
+      },
+      "tp_allreduce_residual_rmsnorm": {
+        "4MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.04688,
+          "v2_112cta_ms": 0.0944,
+          "v1_56cta_ms": 0.1307,
+          "unfused_ms": 0.3489,
+          "speedup_vs_unfused": 3.69,
+          "speedup_vs_v1": 1.38
+        },
+        "16MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.0625,
+          "v2_112cta_ms": 0.3107,
+          "v1_56cta_ms": 0.3165,
+          "unfused_ms": 0.6551,
+          "speedup_vs_unfused": 2.11,
+          "speedup_vs_v1": 1.02
+        },
+        "64MB_TP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.0625,
+          "v2_112cta_ms": 1.0613,
+          "v1_56cta_ms": 1.1609,
+          "unfused_ms": 2.1587,
+          "speedup_vs_unfused": 2.03,
+          "speedup_vs_v1": 1.09
+        }
+      },
+      "sp_reducescatter_residual_rmsnorm": {
+        "4MB_SP": {
+          "res_diff": 0.00781,
+          "norm_diff": 0.03125,
+          "v2_128cta_ms": 0.0618,
+          "v1_56cta_ms": 0.0956,
+          "unfused_ms": 0.2292,
+          "speedup_vs_unfused": 3.71,
+          "speedup_vs_v1": 1.55
+        },
+        "16MB_SP": {
+          "res_diff": 0.01172,
+          "norm_diff": 0.03125,
+          "v2_128cta_ms": 0.1102,
+          "v1_56cta_ms": 0.1868,
+          "unfused_ms": 0.284,
+          "speedup_vs_unfused": 2.58,
+          "speedup_vs_v1": 1.69
+        },
+        "64MB_SP": {
+          "res_diff": 0.01562,
+          "norm_diff": 0.04688,
+          "v2_128cta_ms": 0.3526,
+          "v1_56cta_ms": 0.6659,
+          "unfused_ms": 0.5536,
+          "speedup_vs_unfused": 1.57,
+          "speedup_vs_v1": 1.89
+        }
+      }
+    },
+    "engine_a_ce_overlap": {
+      "diffs": {
+        "ar": 0.01562,
+        "rs": 0.01562,
+        "ag": 0.0
+      },
+      "gemm_solo_ms": 1.5261,
+      "gemm_tflops": 360.24,
+      "gemm_mfu_500T": 72.05,
+      "gemm_mfu_415T": 86.68,
+      "ar_64MB": {
+        "def_solo_ms": 0.8223,
+        "ce_solo_ms": 0.7671,
+        "ov_def_ms": 2.6483,
+        "ov_ce_ms": 1.5725,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 93.95,
+        "ce_ov_speedup": 1.68
+      },
+      "rs_64MB": {
+        "def_solo_ms": 0.4585,
+        "ce_solo_ms": 0.584,
+        "ov_def_ms": 2.2989,
+        "ov_ce_ms": 1.5232,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 100.0,
+        "ce_ov_speedup": 1.51
+      },
+      "ag_64MB": {
+        "def_solo_ms": 0.4515,
+        "ce_solo_ms": 0.534,
+        "ov_def_ms": 2.2163,
+        "ov_ce_ms": 1.5622,
+        "def_hiding_pct": 0.0,
+        "ce_hiding_pct": 93.23,
+        "ce_ov_speedup": 1.42
+      }
+    },
+    "engine_b_zero3_multinode": {
+      "128MB": {
+        "bytes": 134217728,
+        "ag_flat_ms": 0.757,
+        "ag_flat_busbw_GBps": 155.05,
+        "rs_flat_ms": 0.747,
+        "rs_flat_busbw_GBps": 157.25
+      },
+      "770MB": {
+        "bytes": 807403520,
+        "ag_flat_ms": 3.334,
+        "ag_flat_busbw_GBps": 211.89,
+        "rs_flat_ms": 3.261,
+        "rs_flat_busbw_GBps": 216.64
+      },
+      "1470MB": {
+        "bytes": 1541406720,
+        "ag_flat_ms": 6.159,
+        "ag_flat_busbw_GBps": 218.97,
+        "rs_flat_ms": 5.998,
+        "rs_flat_busbw_GBps": 224.87
+      },
+      "3675MB": {
+        "bytes": 3853516800,
+        "ag_flat_ms": 15.137,
+        "ag_flat_busbw_GBps": 222.76,
+        "rs_flat_ms": 14.708,
+        "rs_flat_busbw_GBps": 229.25
+      }
+    },
+    "engine_c_moe_ep_and_cp_ring": {
+      "p2p_env_guard_verified": true,
+      "moe_alltoall_64MB_ms": 1.039,
+      "moe_alltoall_64MB_busbw_GBps": 56.53,
+      "moe_alltoallv_skewed_ms": 0.232,
+      "moe_alltoallv_skewed_bytes": 2621440,
+      "cp_ring_p2p_64MB_ms": 1.984,
+      "cp_ring_p2p_64MB_unidir_GBps": 33.82
+    },
+    "engine_c_gin_and_lla2a": {
+      "gin_world_enabled": false,
+      "gin_rail_enabled": false,
+      "intra_lla2a_14KB": {
+        "verified_exact": true,
+        "us_per_exchange": 32.115
+      }
+    },
+    "gate_stress": {
+      "stress_iters": 50,
+      "total_wall_sec": 0.482,
+      "ms_per_mixed_iter": 9.63,
+      "total_roce_ack_to_delta": 0,
+      "node_roce_ack_to_deltas": {
+        "node0": {}
+      },
+      "node_gpu0_hw_status": {
+        "node0": "Driver Status:   OK | Firmware Status: OK | HWR Event Count: 0 | GPU Overall Utilisation:      95%"
+      },
+      "passed": true
+    }
+  }
+}
