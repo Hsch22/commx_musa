@@ -38,7 +38,7 @@ echo "[commx_musa/build] Arch: ${OFFLOAD_ARCH} | MUSA_HOME: ${MUSA_HOME}"
   -L"${MUSA_HOME}/lib" \
   -Wl,-rpath,"${MUSA_HOME}/lib" \
   "${REPO_ROOT}/csrc/commx_api.mu" \
-  -lmccl -lpthread \
+  -lmccl -lmusa -lpthread \
   -o "${BUILD_SO}"
 
 cp -f "${BUILD_SO}" "${PKG_SO}"
@@ -64,6 +64,8 @@ REQUIRED_SYMBOLS=(
   commx_watchdog_arm
   commx_watchdog_touch
   commx_watchdog_stop
+  commx_validate_device_ptr
+  commx_query_device_caps
   commx_register_buffer
   commx_deregister_buffer
   commx_sym_window_register_only

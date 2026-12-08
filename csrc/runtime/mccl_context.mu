@@ -17,6 +17,10 @@ int commx_get_unique_id(void* out_bytes) {
 
 void* commx_init(const void* uid_bytes, int rank, int world, int local_rank, int local_world, int build_hier) {
     if (musaSetDevice(local_rank) != musaSuccess) return nullptr;
+    // Preemptively enable MU_CTX_SYNC_MEMOPS during init (before concurrent ops) to align
+    // synchronous RDMA/DMA visibility and avoid first-touch deadlocks (matching MTUCX practice).
+    (void)muCtxSetFlags(MU_CTX_SYNC_MEMOPS);
+    (void)musaGetLastError();
     mcclUniqueId id;
     memcpy(id.internal, uid_bytes, sizeof(mcclUniqueId));
 

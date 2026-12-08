@@ -1,0 +1,11 @@
+name: Feature Request / Question
+description: Propose support for new MUSA versions (e.g., MUSA 5.3.0 Fabric), engines, or ask usage questions.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary & Motivation
+      description: Describe the target workload, hardware/SDK version, and expected behavior.
+    validations:
+      required: true

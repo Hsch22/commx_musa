@@ -3,7 +3,7 @@
 // Pull_V2 design:
 //   - Official mcclLsaBarrierSession<mcclCoopCta> (~2.3 us vs 5.8 us custom flag barrier)
 //   - Low-register streaming peer pull loop (#pragma unroll 1, zero uint4[8] register bloat)
-//   - 112-128 CTAs saturating all 128 MPs on MTT S5000 (MP31)
+//   - 112-128 CTAs (~2 CTAs/MP saturating all 60 MPs on MTT S5000 / MP31)
 //   - 64-bank SMEM row cache for fused ResidualAdd + RMSNorm + __stcs streaming remote stores
 #pragma once
 

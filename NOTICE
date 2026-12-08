@@ -1,0 +1,13 @@
+commx_musa (MUSA-CommX)
+Copyright 2026 EvoPhys-AI Contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-Party & Dependency Notices:
+- This repository does NOT redistribute the Moore Threads MUSA Driver, MUSA SDK,
+  MCCL libraries, or PyTorch / torch_musa binaries. Users must provide their own
+  compatible MUSA environment on target hardware.
+- The modular buffer API layout (CommXContext / TPBuffer / BucketBuffer / EPBuffer)
+  is inspired by DeepEP's buffer-centric design; all C++/MUSA kernels and runtime
+  code in this repository are original implementations targeting Moore Threads
+  MTT S5000 (mp_31) + MCCL.

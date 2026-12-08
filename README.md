@@ -39,9 +39,9 @@
 
 `commx_musa` separates hardware admission, zero-copy symmetric memory management, four specialized communication engines, and runtime fault resilience into five cleanly layered components:
 
-- **Layer 0 — 12-Gate Admission (`scripts/preflight_12gates.sh`, `scripts/detect_roce_hcas.sh`)**: Verifies MUSA `5.2.0-server`, `mtgpu` `srcversion` match, safe `mt_peermem` boot order (strictly via `dmesg`/`kern.log` — never touching `/sys/kernel/mm/memory_peers/mt_peermem/*`), 14-link MTLink (`0x3fff`), per-node dynamic compute-rail 8×400G HCA binding (excluding out-of-band storage NICs, configurable via `COMMX_MUSA_ROCE_SUBNET_REGEX`), `ack_to == 0`, `rnr == 0`, and `HWR == 0`.
-- **Layer 1 — `SymMemPool` & `SymWindowArena` (`commx_musa/buffers/allocator.py`, `csrc/runtime/sym_memory.mu`)**: Isolates communication buffers from PyTorch's `expandable_segments:True` VMM allocator via `MUSAPluggableAllocator(commx_mccl_alloc/free)`, enforces a hard zero-offset base-pointer invariant (`commx_last_mccl_alloc`) before `mcclCommWindowRegister(..., MCCL_WIN_COLL_SYMMETRIC)`, and pre-resolves `mcclGetLsaDevicePointer` across all local peers.
-- **Layer 2 — Four Hybrid C++/MUSA Engines (`csrc/kernels/*.mu`)**: Compiled into a single translation unit (`csrc/commx_api.mu`) for `mp_31` so device kernels inline with zero relocatable-device-code (RDC) overhead, verified by an automated 48-symbol `nm -D` ELF ABI audit.
+- **Layer 0 — 12-Gate Admission (`scripts/preflight_12gates.sh`, `scripts/detect_roce_hcas.sh`)**: Verifies MUSA `>= 5.2.0` (`5.2.x` / `5.3.x`), `mtgpu` `srcversion` match, safe `mt_peermem` / `mt_peer_mem` boot order (strictly via `dmesg`/`kern.log` — never touching `/sys/kernel/mm/memory_peers/mt_peermem/*`), 14-link MTLink (`0x3fff`) across **all** local GPUs, per-node dynamic compute-rail 8×400G HCA binding (excluding out-of-band storage NICs, configurable via `COMMX_MUSA_ROCE_SUBNET_REGEX`), `ack_to == 0`, `rnr == 0`, and `HWR == 0`.
+- **Layer 1 — `SymMemPool` & `SymWindowArena` (`commx_musa/buffers/allocator.py`, `csrc/runtime/sym_memory.mu`)**: Isolates communication buffers from PyTorch's `expandable_segments:True` VMM allocator via `MUSAPluggableAllocator(commx_mccl_alloc/free)`, enforces C-level MUSA Driver API pointer guards (`commx_validate_device_ptr` via `muPointerGetAttribute` + `muMemGetAddressRange` rejecting host/pinned memory, cross-device mismatches, OOB ranges, and non-zero offsets before `mcclCommWindowRegister(..., MCCL_WIN_COLL_SYMMETRIC)`), preemptively sets `MU_CTX_SYNC_MEMOPS` during `commx_init()`, and pre-resolves `mcclGetLsaDevicePointer` across all local peers.
+- **Layer 2 — Four Hybrid C++/MUSA Engines (`csrc/kernels/*.mu`)**: Compiled into a single translation unit (`csrc/commx_api.mu`) for `mp_31` so device kernels inline with zero relocatable-device-code (RDC) overhead, verified by an automated 50-symbol `nm -D` ELF ABI audit.
 - **Layer 3 — `PacedStreamScheduler` (`commx_musa/comm/pacer.py`)**: Bounded `musaEvent` credit ring (`credit_window=2, strict_sync=False` for async training overlap; `strict_sync=True` for deterministic serial pacing) preventing `MUSA_USERQ=1` queue-ahead deadlocks.
 - **Layer 4 — Dual Watchdog (`commx_musa/comm/watchdog.py`, `csrc/runtime/watchdog.mu`)**: A GIL-free C++ `pthread` polls `mcclCommGetAsyncError` and monotonic heartbeats every 2 s, dumping an `fsync`'d JSON record, raising `SIGUSR1` for Python stack traces, and terminating cleanly with `_exit(124)` even if Python is blocked inside a C extension.
 
@@ -51,14 +51,16 @@
 
 General collective stacks (`NCCL`, `MCCL`, `torch.distributed`) are intentionally **hardware-agnostic transport primitives**: they expose standalone `AllReduce` / `AllGather` / `ReduceScatter` / `AlltoAll` calls on top of whatever tensor pointer PyTorch passes in. On MTT S5000 (`mp_31`) multi-node clusters, relying solely on general collectives leaves major compute-overlap, memory-bandwidth, RDMA-latency, and production-reliability gaps. `commx_musa` is a **silicon- and workload-aware communication runtime** built *on top of and alongside* MCCL 2.30.4:
 
-| Dimension | General Collective Stacks (`NCCL` / `MCCL` / `torch.distributed`) | Specialized MoE Libraries (e.g., `DeepEP`) | `commx_musa` (MUSA-CommX v2.1) |
+| Dimension | General Collective Stacks (`NCCL` / `MCCL` / `torch.distributed`) | Point-to-Point Xfer Stacks (`MooreThreads/mtucx` + `MooreThreads/mixl`) | `commx_musa` (MUSA-CommX v2.1) |
 | --- | --- | --- | --- |
-| **Target Hardware & Scope** | Portable across GPUs/fabrics; standalone collective primitives | NVLink/RDMA MoE token dispatch/combine on NVIDIA / Ascend | **MTT S5000 (`mp_31`)** across **all 4 parallelism axes** (TP/SP + ZeRO-3/FSDP + MoE EP + CP Ring) in one shared `CommXContext` |
-| **Comm–Compute Fusion** | Unfused (`AllReduce` + separate `Add` + `RMSNorm` / cast kernels → extra HBM traffic & launches) | Fused MoE dispatch/combine only | **Fused MT2 `Pull_V2`** (`112–128 CTAs`, `mcclLsaBarrierSession` + `__stcs` + 64-bank SMEM RMSNorm / BF16 GradAccum / FP32→BF16 AG: **`1.55×–2.88×`** faster) |
-| **Compute–Comm Overlap** | Collectives consume GPU compute MPs and contend with GEMMs (**`0%`** hiding on S5000) | SM-budgeted overlap for MoE A2A | **Zero-MP Hardware Copy Engine (`ACE/CE`)** (`mcclAceCommInitRank`, `CTAPolicy=ZERO`, `priority=-2` stream: **`97.9%–100%`** hidden behind `354.6 TFLOPS` BF16 GEMM, **`1.38×–1.72×`** wall speedup) |
-| **Inter-Node RDMA & Topology** | Generic host-launched collectives; uniform HCA config; prone to 32-bit element overflow on `>2 GiB` buckets | IBGDA / RDMA specialized for MoE token exchange | **Flat Multi-Rail Ring** (`260–261 GB/s`, **`1.80×`** vs Hier2D, `int64_t` `>2 GiB` safe) + **device-initiated GDAKI GIN RDMA** (`43.6 GB/s/GPU`, **`1.53×`** vs host P2P; `19.96 μs` barrier) + **Release-Acquire LLA2A** (`32.15 μs`) |
-| **Memory Allocator Safety** | Shares PyTorch `expandable_segments:True` VMM allocator (breaks `mcclCommRegister` / IPC offset semantics) | Dedicated symmetric buffer allocation | **`SymMemPool` + `SymWindowArena`** (`mcclMemAlloc` `MemPool`, zero-offset base assertion, pre-resolved 8-peer LSA pointers) |
-| **Cluster Hardening & Fault Isolation** | No preflight admission; silent hangs under `MUSA_USERQ=1` or stragglers; unguarded MCCL 2.30.4pre SIGSEGV traps | Benchmark/kernel focus; relies on external runtime | **Layer 0 12-Gate Preflight** + **Layer 3 Credit Pacer** + **Layer 4 GIL-free C++ `pthread` Watchdog** (`16/16` forensic dumps, `rc=124`) + **fail-closed guards** for verified MCCL 2.30.4pre bugs |
+| **Target Hardware & Scope** | Portable across GPUs/fabrics; standalone collective primitives | Host-driven P2P / KV-cache transfer (`UCX` / `NIXL` plug-ins, `musa_copy`, `musa_ipc`, MUSA 5.3.0 Cross-OS Fabric VMM); GPU `.cu` kernels remain CUDA-only | **MTT S5000 (`mp_31`)** across **all 4 training/inference parallelism axes** (TP/SP + ZeRO-3/FSDP + MoE EP + CP Ring) in one shared `CommXContext` |
+| **Comm–Compute Fusion** | Unfused (`AllReduce` + separate `Add` + `RMSNorm` / cast kernels → extra HBM traffic & launches) | Host-launched RMA PUT/GET only (no fused compute kernels) | **Fused MT2 `Pull_V2`** (`112–128 CTAs`, `mcclLsaBarrierSession` + `__stcs` + 64-bank SMEM RMSNorm / BF16 GradAccum / FP32→BF16 AG: **`1.55×–2.88×`** faster) |
+| **Compute–Comm Overlap** | Collectives consume GPU compute MPs and contend with GEMMs (**`0%`** hiding on S5000) | Asynchronous host-side KV transfer for PD disaggregation | **Zero-MP Hardware Copy Engine (`ACE/CE`)** (`mcclAceCommInitRank`, `CTAPolicy=ZERO`, `priority=-2` stream: **`97.9%–100%`** hidden behind `354.6 TFLOPS` BF16 GEMM, **`1.38×–1.72×`** wall speedup) |
+| **Inter-Node RDMA & Topology** | Generic host-launched collectives; uniform HCA config; prone to 32-bit element overflow on `>2 GiB` buckets | Cross-OS MUSA Fabric over MTLink (MUSA 5.3.0); GPU RDMA & GDRCopy marked separate validation | **Flat Multi-Rail Ring** (`260–261 GB/s`, **`1.80×`** vs Hier2D, `int64_t` `>2 GiB` safe) + **device-initiated GDAKI GIN RDMA** (`43.6 GB/s/GPU`, **`1.53×`** vs host P2P; `19.96 μs` barrier) + **Release-Acquire LLA2A** (`32.15 μs`) |
+| **Memory Allocator Safety** | Shares PyTorch `expandable_segments:True` VMM allocator (breaks `mcclCommRegister` / IPC offset semantics) | UCM MUSA hooks + `muPointerGetAttributes` / `muMemGetAddressRange` + `MU_CTX_SYNC_MEMOPS` | **`SymMemPool` + `SymWindowArena`** (`mcclMemAlloc` `MemPool`, C-level `commx_validate_device_ptr` host/device/range/zero-offset guard, preemptive `MU_CTX_SYNC_MEMOPS`, pre-resolved 8-peer LSA pointers) |
+| **Cluster Hardening & Fault Isolation** | No preflight admission; silent hangs under `MUSA_USERQ=1` or stragglers; unguarded MCCL 2.30.4pre SIGSEGV traps | Opt-in integration probe; notes soak & abnormal-exit recovery out of scope (and `ib_md.c` probes `/sys/kernel/mm/memory_peers/mt_peermem/version` — run Gate 3 first on rebooted nodes!) | **Layer 0 12-Gate Preflight** + **Layer 3 Credit Pacer** + **Layer 4 GIL-free C++ `pthread` Watchdog** (`16/16` forensic dumps, `rc=124`) + **fail-closed guards** for verified MCCL 2.30.4pre bugs |
+
+> **Ecosystem Complementarity (`commx_musa` vs `mtucx` / `mixl`)**: `MooreThreads/mtucx` and `MooreThreads/mixl` target host-driven point-to-point KV-cache / heterogeneous storage transfers (analogous to NVIDIA UCX + NIXL), whereas `commx_musa` targets collective, fused-kernel, and GPU-initiated communication inside distributed training and inference loops. The two stacks are complementary rather than overlapping.
 
 ---
 
@@ -171,7 +173,7 @@ bash scripts/preflight_12gates.sh --nodes node0,node1 --check-mount /shared
 
 ```bash
 # Inside an MTT S5000 MUSA 5.2.0 container:
-bash build.sh          # compiles csrc/commx_api.mu -> commx_musa/libmusa_commx.so + 48-symbol nm -D audit
+bash build.sh          # compiles csrc/commx_api.mu -> commx_musa/libmusa_commx.so + 50-symbol nm -D audit
 # Or install editable for development (DeepEP-style):
 bash develop.sh
 ```
@@ -246,6 +248,12 @@ bash scripts/run_multinode.sh \
   --master-port 29661 \
   -- scripts/bench_commx.py --stress-iters 50 --sanitize-hosts --out-json benchmarks/bench_16gpu_2node.json
 
+# Offline negative-control unit tests (zero GPU required)
+python3 -m unittest discover -s tests/unit -v
+
+# Hardware C-level pointer guard & device capability verification (1+ GPU, MUSA_LAUNCH_BLOCKING=1)
+MUSA_LAUNCH_BLOCKING=1 python3 tests/buffer/test_pointer_guards.py
+
 # Individual DeepEP-style per-domain distributed tests
 bash scripts/run_multinode.sh --nodes node0,node1 -- tests/buffer/test_allocation.py
 bash scripts/run_multinode.sh --nodes node0,node1 -- tests/tp/test_mt2_fused.py
@@ -261,7 +269,7 @@ bash scripts/run_multinode.sh --nodes node0,node1 -- tests/runtime/test_watchdog
 
 ## Key Kernel, Compiler & MCCL 2.30.4 Optimizations
 
-1. **Pull_V2 Low-Register Streaming + Official `mcclLsaBarrierSession`**: Replaced custom 56-CTA flag barriers (~5.8 μs) and `uint4[8]` register arrays with `mcclLsaBarrierSession<mcclCoopCta>` (~2.3 μs) + `#pragma unroll 1` peer loops (zero spill) scaled to **112–128 CTAs** saturating all 128 MPs, plus `__stcs` streaming remote stores and 64-bank SMEM row caching.
+1. **Pull_V2 Low-Register Streaming + Official `mcclLsaBarrierSession`**: Replaced custom 56-CTA flag barriers (~5.8 μs) and `uint4[8]` register arrays with `mcclLsaBarrierSession<mcclCoopCta>` (~2.3 μs) + `#pragma unroll 1` peer loops (zero spill) scaled to **112–128 CTAs** (~2 CTAs/MP saturating all 60 MPs on `mp_31`), plus `__stcs` streaming remote stores and 64-bank SMEM row caching.
 2. **Zero-MP Copy Engine (`mcclAceCommInitRank`)**: Dedicates an ACE intra-node communicator (`CTAPolicy=ZERO`) on a `priority=-2` stream backed by `MCCL_WIN_COLL_SYMMETRIC` windows, freeing 100% of MP compute units for concurrent BF16 GEMMs (`97.9%–100.0%` hiding vs `0%` on default MCCL).
 3. **Flat Multi-Rail Ring Over 8×400G 1:1 MPB**: Empirical sweeping (`128 MB – 3.85 GB`) proves Flat Multi-Rail Ring outperforms Hierarchical 2D by **`1.36×–1.80×`** (`260–261 GB/s` vs `136–148 GB/s`) by pipelining all 8 NICs continuously instead of serializing intra-node and inter-node phases.
 4. **Release-Acquire LLA2A Ordering**: Works around MCCL 2.30.4pre's torn `st.volatile.v4.u32` (four 32-bit ops without `__threadfence_system`) via explicit payload-before-epoch release fences and volatile acquire polling.
@@ -298,16 +306,28 @@ bash scripts/run_multinode.sh --nodes node0,node1 -- tests/runtime/test_watchdog
 
 ---
 
+## Tested Platform, Limitations & Roadmap
+
+- **Verified Stack**: Moore Threads **MTT S5000 (`mp_31`, 60 MPs, 80 GiB HBM3e)**, **MUSA `5.2.0-server`**, **MCCL `2.30.4pre`**, PyTorch `2.9.1+musa5.2.0`, 14-link MT2 intra-node Full-Mesh + `8×400 Gb/s` RoCEv2 (1:1 MPB).
+- **Known Scope Boundaries**:
+  - Hardware benchmarks and fail-closed MCCL guards are validated on MUSA `5.2.0`; **MUSA `5.3.0`** (including Cross-OS MUSA Fabric VMM over MTLink introduced in `MooreThreads/mtucx` & `MooreThreads/mixl`) is accepted by `preflight_12gates.sh` (`>= 5.2.0`, `mt_peermem` / `mt_peer_mem`) and `MCCL_DMABUF_ENABLE` can be explicitly opted in, but end-to-end MUSA `5.3.0` cluster validation is pending hardware access.
+  - `commx_musa` focuses on collective, fused-kernel, and GPU-initiated training/inference communication over MCCL; heterogeneous host/storage/KV-cache transfer in disaggregated serving is better paired with `MooreThreads/mixl` + `MooreThreads/mtucx` (note: run Layer 0 Gate 3 before launching `mtucx` on rebooted nodes to avoid `mt_peermem` sysfs Oops).
+- **Roadmap**: MUSA `5.3.0` Fabric VMM (`MU_MEM_HANDLE_TYPE_FABRIC`) evaluation, dynamic `libmtml.so` telemetry fallback alongside `/proc/driver/musa`, and optional `mixl`/`mtucx` interoperability for PD-disaggregated serving.
+
+---
+
 ## Repository Layout
 
 ```text
 commx_musa/
 ├── LICENSE                          # Apache-2.0
+├── NOTICE                           # Attribution & non-redistribution notice
 ├── README.md                        # Documentation, benchmarks & architecture guide
 ├── pyproject.toml                   # PEP 621 package metadata
 ├── setup.py                         # Native build hook + Python package installer
-├── build.sh                         # mp_31 mcc single-TU build + 48-symbol ELF ABI audit
+├── build.sh                         # mp_31 mcc single-TU build + 50-symbol ELF ABI audit
 ├── develop.sh / install.sh          # DeepEP-style editable & release installation scripts
+├── .github/                         # CI workflow & issue templates
 ├── assets/                          # Publication-grade PNG figures (from benchmarks/*.json)
 │   ├── architecture_overview.png
 │   ├── perf_benchmark.png
@@ -324,7 +344,7 @@ commx_musa/
 │   ├── runtime/
 │   │   ├── commx_common.h           # Handle, domains, error macros
 │   │   ├── mccl_context.mu          # World / Intra / 8-Rail / ACE / IntraDev / GIN lifecycle
-│   │   ├── sym_memory.mu            # Pluggable mcclMemAlloc, SymWindow/LSA, P2P helpers
+│   │   ├── sym_memory.mu            # Pluggable mcclMemAlloc, C pointer guards, SymWindow/LSA
 │   │   └── watchdog.mu              # GIL-free C++ pthread async-error + heartbeat watchdog
 │   └── kernels/
 │       ├── mt2_fused.mu             # Engine A: Pull_V2 (112–128 CTAs) + legacy v1
@@ -350,13 +370,14 @@ commx_musa/
 │       └── telemetry.py             # Safe compute-rail HCA & ack_to / HWR telemetry
 ├── scripts/
 │   ├── detect_roce_hcas.sh          # Per-node dynamic 8x400G compute-rail HCA discovery
-│   ├── preflight_12gates.sh         # Layer 0 12-Gate cluster admission check
+│   ├── preflight_12gates.sh         # Layer 0 12-Gate cluster admission check (>=5.2, all-GPU MTLink)
 │   ├── run_multinode.sh             # Multi-node Docker + torchrun launcher (per-node HCA!)
 │   ├── bench_commx.py               # 7-Gate hardware verification & JSON benchmark suite
 │   └── generate_charts.py           # Reproducible matplotlib figure generator
-└── tests/                           # DeepEP-style per-domain distributed test suite
+└── tests/                           # Offline negative controls + per-domain distributed tests
     ├── utils.py
-    ├── buffer/test_allocation.py
+    ├── unit/test_guards_and_negative.py
+    ├── buffer/{test_allocation.py,test_pointer_guards.py}
     ├── tp/test_mt2_fused.py
     ├── bucket/{test_zero3_bucket.py,test_ace_overlap.py}
     ├── ep/{test_ep_and_cp_ring.py,test_gin_and_lla2a.py}
@@ -365,4 +386,4 @@ commx_musa/
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE) — see [NOTICE](NOTICE) for third-party non-redistribution terms.

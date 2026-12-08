@@ -15,7 +15,7 @@ class TPBuffer(BufferBase):
 
     Provides Pull_V2 fused kernels built on ``mcclLsaBarrierSession<mcclCoopCta>`` (~2.3 us),
     low-register streaming peer pull loops (zero spill), 64-bank SMEM row caching, and
-    112-128 CTAs saturating all 128 MPs on MP31:
+    112-128 CTAs (~2 CTAs/MP saturating all 60 MPs on MP31):
       - ``allreduce_residual_rmsnorm`` (TP 112 CTAs / SP 128 CTAs)
       - ``reducescatter_bf16_accum`` (128 CTAs, overwrite or accumulate)
       - ``allgather_fp32_to_bf16`` (112 CTAs + ``__stcs`` remote streaming store, bit-exact)

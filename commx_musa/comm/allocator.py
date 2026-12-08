@@ -178,6 +178,11 @@ class SymMemPool:
         nbytes = t.numel() * t.element_size()
         reg = ctypes.c_void_p()
         rc = int(self.lib.commx_register_buffer(self.handle, domain, t.data_ptr(), nbytes, ctypes.byref(reg)))
+        if rc <= -3000:
+            raise RuntimeError(
+                f"commx_register_buffer rejected tensor (rc={rc}, ptr={hex(int(t.data_ptr()))}, "
+                f"bytes={nbytes}, device={t.device}): must be valid MUSA device memory on rank's GPU."
+            )
         if rc == 0 and reg.value:
             self._reg_entries.append((t, domain, reg))
 

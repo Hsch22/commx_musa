@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a runtime, kernel, or preflight issue on Moore Threads MUSA GPUs.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please avoid posting private cluster IPs, hostnames, credentials, or internal paths in public issues."
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: GPU model, MUSA driver/SDK version, MCCL version, PyTorch/torch_musa version, and interconnect topology.
+      placeholder: |
+        - GPU: MTT S5000 (mp_31, 80 GiB)
+        - MUSA Driver / SDK: 5.2.0-server / 5.2.0
+        - MCCL: 2.30.4pre
+        - Topology: 2 nodes x 8 GPUs, 8x400G RoCEv2
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps & Logs
+      description: Command run (with MUSA_LAUNCH_BLOCKING=1 if applicable) and sanitized error / watchdog dump excerpt.
+    validations:
+      required: true

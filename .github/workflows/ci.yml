@@ -1,0 +1,20 @@
+name: CI (Static & Negative-Control Tests)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  static-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile-check Python modules
+        run: python3 -m compileall -q commx_musa scripts tests
+      - name: Run offline unit & negative-control tests
+        run: python3 -m unittest discover -s tests/unit -v

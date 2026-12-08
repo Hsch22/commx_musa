@@ -99,7 +99,13 @@ def get_lib() -> ctypes.CDLL:
     lib.commx_watchdog_stop.argtypes = [vp]
     lib.commx_watchdog_stop.restype = None
 
-    # Layer 1 memory / windows / P2P
+    # Layer 1 memory / windows / P2P / pointer guards
+    lib.commx_validate_device_ptr.argtypes = [vp, c_sz, c_i, c_i]
+    lib.commx_validate_device_ptr.restype = c_i
+    lib.commx_query_device_caps.argtypes = [
+        c_i, ctypes.POINTER(c_i), ctypes.POINTER(c_i), ctypes.POINTER(c_i),
+    ]
+    lib.commx_query_device_caps.restype = c_i
     lib.commx_register_buffer.argtypes = [vp, c_i, vp, c_sz, ctypes.POINTER(vp)]
     lib.commx_register_buffer.restype = c_i
     lib.commx_deregister_buffer.argtypes = [vp, c_i, vp]

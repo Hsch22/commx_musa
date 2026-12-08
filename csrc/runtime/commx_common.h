@@ -2,6 +2,7 @@
 // Target: Moore Threads MTT S5000 (MP31) + MCCL 2.30.4pre + MUSA 5.2.0.
 #pragma once
 
+#include <musa.h>
 #include <musa_runtime.h>
 #include <musa_bf16.h>
 #include <mccl.h>

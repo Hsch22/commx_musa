@@ -16,7 +16,9 @@ def get_env(name: str, default: str) -> str:
 def configure_gdaki_env() -> None:
     """Apply safe MCCL 2.30.4pre GDAKI RoCEv2 defaults before communicator creation.
 
-    1. Avoids mlx5 init2rtr syndrome 0xa3af1 (non-zero IB SL on RoCEv2) and null dmabuf fn pointers.
+    1. Avoids mlx5 init2rtr syndrome 0xa3af1 (non-zero IB SL on RoCEv2) and null dmabuf fn pointers
+       on MCCL 2.30.4pre + MUSA 5.2.0 (defaults MCCL_DMABUF_ENABLE=0 via setdefault, so MUSA 5.3.0+
+       stacks with validated dmabuf support can explicitly opt in with MCCL_DMABUF_ENABLE=1).
     2. Fails closed with an actionable message if unversioned ``libmlx5.so`` is missing from the
        container: MCCL 2.30.4pre's ``doca_verbs_wrapper_init_once`` calls ``dlopen("libmlx5.so")``
        (without ``.1``) and jumps to NULL ``mlx5dv_devx_alloc_uar`` if the dev symlink is absent.

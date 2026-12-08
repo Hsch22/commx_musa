@@ -258,7 +258,7 @@ def build_architecture_figure(b16: dict, b32: dict, bwd: dict) -> None:
 
     hw_cards = [
         (4.0, 4.4, 35.5, 8.2, "Intra-Node Fabric (8× MTT S5000)",
-         "14-Link MT2 Full-Mesh (0x3fff, 2 links/pair)\n80 GiB HBM3e · 128 MPs · 415.6T muBLAS BF16\nSafe mt_peermem boot-order check (zero sysfs trap)"),
+         "14-Link MT2 Full-Mesh (0x3fff, 2 links/pair)\n80 GiB HBM3e · 60 MPs · 415.6T muBLAS BF16\nSafe mt_peermem boot-order check (zero sysfs trap)"),
         (42.2, 4.4, 35.5, 8.2, "Inter-Node Fabric (8×400G RoCEv2)",
          "1:1 MPB PCIe Gen5 Switch affinity (400 GB/s line)\nPer-node dynamic 172.[1-9]1.* HCA resolution\nZero compute-rail ack_to / rnr admission gate"),
         (80.4, 4.4, 35.6, 8.2, "Fail-Closed MCCL 2.30.4 Guards",

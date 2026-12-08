@@ -54,9 +54,121 @@ void commx_raw_free(void* ptr, size_t /*size*/, int device, musaStream_t /*strea
     (void)musaFree(ptr);
 }
 
+// Fail-closed C-level pointer guard inspired by MTUCX/MIXL registration checks:
+//   -3000: null pointer or zero length
+//   -3001: non-device memory (rejects host malloc, CPU tensors, and pinned host memory)
+//   -3002: device ordinal mismatch (pointer belongs to a different GPU than expected_device)
+//   -3003: address range query failed or [ptr, ptr+bytes) exceeds underlying allocation
+//   -3004: non-zero base offset when require_base_zero_offset != 0 (blocks sub-slices &
+//          expandable_segments caching sub-allocations before symmetric window registration)
+int commx_validate_device_ptr(
+    const void* ptr, size_t bytes, int require_base_zero_offset, int expected_device
+) {
+    if (!ptr || bytes == 0) {
+        fprintf(stderr, "[MUSA-CommX] Pointer guard rejected null/empty buffer (ptr=%p, bytes=%zu)\n",
+                ptr, bytes);
+        return -3000;
+    }
+
+    MUmemorytype mtype = (MUmemorytype)0;
+    MUresult r_type = muPointerGetAttribute(
+        &mtype, MU_POINTER_ATTRIBUTE_MEMORY_TYPE, (MUdeviceptr)(uintptr_t)ptr
+    );
+    if (r_type != MUSA_SUCCESS || mtype != MU_MEMORYTYPE_DEVICE) {
+        (void)musaGetLastError();
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard rejected non-device buffer ptr=%p "
+                "(muType=%d, rc=%d; host/pinned memory cannot be registered as VRAM)\n",
+                ptr, (int)mtype, (int)r_type);
+        return -3001;
+    }
+
+    musaPointerAttributes pattr{};
+    musaError_t r_rt = musaPointerGetAttributes(&pattr, ptr);
+    if (r_rt != musaSuccess || pattr.type != musaMemoryTypeDevice) {
+        (void)musaGetLastError();
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard rejected runtime non-device buffer ptr=%p "
+                "(rtType=%d, rc=%d)\n",
+                ptr, (int)pattr.type, (int)r_rt);
+        return -3001;
+    }
+    if (expected_device >= 0 && pattr.device != expected_device) {
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard rejected cross-device buffer ptr=%p "
+                "(ptr_device=%d != expected_device=%d)\n",
+                ptr, pattr.device, expected_device);
+        return -3002;
+    }
+
+    MUdeviceptr base = 0;
+    size_t alloc_sz = 0;
+    MUresult r_rng = muMemGetAddressRange(&base, &alloc_sz, (MUdeviceptr)(uintptr_t)ptr);
+    if (r_rng != MUSA_SUCCESS || base == 0 || alloc_sz == 0) {
+        (void)musaGetLastError();
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard failed muMemGetAddressRange(ptr=%p, rc=%d)\n",
+                ptr, (int)r_rng);
+        return -3003;
+    }
+
+    uintptr_t p_addr = (uintptr_t)ptr;
+    uintptr_t b_addr = (uintptr_t)base;
+    if (p_addr < b_addr || bytes > alloc_sz || (p_addr - b_addr) > (alloc_sz - bytes)) {
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard rejected out-of-range buffer ptr=%p bytes=%zu "
+                "(base=%p alloc_sz=%zu)\n",
+                ptr, bytes, (void*)b_addr, alloc_sz);
+        return -3003;
+    }
+
+    if (require_base_zero_offset && p_addr != b_addr) {
+        fprintf(stderr,
+                "[MUSA-CommX] Pointer guard rejected non-zero-offset buffer ptr=%p "
+                "(base=%p offset=%zu; symmetric windows require a dedicated base allocation)\n",
+                ptr, (void*)b_addr, (size_t)(p_addr - b_addr));
+        return -3004;
+    }
+
+    return 0;
+}
+
+int commx_query_device_caps(
+    int device, int* out_mp_count, int* out_dmabuf_supported, int* out_sync_memops_rc
+) {
+    if (device >= 0 && musaSetDevice(device) != musaSuccess) return -1;
+    int dev_id = device;
+    if (dev_id < 0 && musaGetDevice(&dev_id) != musaSuccess) return -1;
+
+    if (out_mp_count) {
+        int mps = 0;
+        if (musaDeviceGetAttribute(&mps, musaDevAttrMultiProcessorCount, dev_id) != musaSuccess) {
+            mps = -1;
+        }
+        *out_mp_count = mps;
+    }
+    if (out_dmabuf_supported) {
+        int dmabuf = 0;
+        MUdevice mdev = 0;
+        if (muDeviceGet(&mdev, dev_id) != MUSA_SUCCESS ||
+            muDeviceGetAttribute(&dmabuf, MU_DEVICE_ATTRIBUTE_DMA_BUF_SUPPORTED, mdev) != MUSA_SUCCESS) {
+            dmabuf = 0;
+        }
+        *out_dmabuf_supported = dmabuf;
+    }
+    if (out_sync_memops_rc) {
+        MUresult r_sf = muCtxSetFlags(MU_CTX_SYNC_MEMOPS);
+        *out_sync_memops_rc = (int)r_sf;
+    }
+    (void)musaGetLastError();
+    return 0;
+}
+
 int commx_register_buffer(void* handle, int domain, void* ptr, size_t bytes, void** out_reg) {
     CommXHandle* h = (CommXHandle*)handle;
-    if (!h || !ptr || bytes == 0) return -1;
+    if (!h || !ptr || bytes == 0 || !out_reg) return -1;
+    int vrc = commx_validate_device_ptr(ptr, bytes, /*require_base_zero_offset=*/0, h->local_rank);
+    if (vrc != 0) return vrc;
     mcclComm_t c = select_comm(h, domain);
     if (!c) return -1;
     COMMX_CHECK_MCCL(mcclCommRegister(c, ptr, bytes, out_reg));
@@ -75,6 +187,8 @@ int commx_deregister_buffer(void* handle, int domain, void* reg) {
 int commx_sym_window_register_only(void* handle, int domain, void* ptr, size_t bytes, void** out_win) {
     CommXHandle* h = (CommXHandle*)handle;
     if (!h || !ptr || bytes == 0 || !out_win) return -1;
+    int vrc = commx_validate_device_ptr(ptr, bytes, /*require_base_zero_offset=*/1, h->local_rank);
+    if (vrc != 0) return vrc;
     mcclComm_t c = select_comm(h, domain);
     if (!c) return -1;
     mcclWindow_t win = nullptr;
@@ -93,6 +207,8 @@ int commx_sym_window_register_lsa(
         local_world <= 0 || local_world > COMMX_MAX_LOCAL_GPUS) {
         return -1;
     }
+    int vrc = commx_validate_device_ptr(ptr, bytes, /*require_base_zero_offset=*/1, h->local_rank);
+    if (vrc != 0) return vrc;
     mcclComm_t c = select_comm(h, domain);
     if (!c) return -1;
     mcclWindow_t win = nullptr;
